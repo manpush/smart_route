@@ -1,0 +1,18 @@
+{
+	"luci-app-smart-routing": {
+		"description": "Grant UCI and exec access for luci-app-smart-routing",
+		"read": {
+			"uci": [ "smart-routing" ],
+			"file": {
+				"/usr/libexec/sr-status": [ "exec" ],
+				"/usr/libexec/sr-action": [ "exec" ]
+			}
+		},
+		"write": {
+			"uci": [ "smart-routing" ],
+			"file": {
+				"/usr/libexec/sr-action": [ "exec" ]
+			}
+		}
+	}
+}

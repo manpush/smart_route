@@ -1,0 +1,19 @@
+
+config smart-routing 'reactive'
+	option enabled '1'
+	option detect_interval '15'
+	option probe_interval '1'
+	option probe_timeout '4'
+	option probe_ports '443 80'
+
+config smart-routing 'domains'
+	option enabled '1'
+	option interval '24'
+	option url_primary 'https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Russia/inside-dnsmasq-nfset.lst'
+	option url_fallback 'https://cdn.jsdelivr.net/gh/itdoginfo/allow-domains@main/Russia/inside-dnsmasq-nfset.lst'
+	option dns_server '1.1.1.1'
+	option min_domains '100'
+
+config smart-routing 'storage'
+	option dead4_ttl '0'
+	option log_level 'info'

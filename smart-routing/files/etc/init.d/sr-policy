@@ -1,0 +1,35 @@
+#!/bin/sh /etc/rc.common
+START=20
+STOP=90
+
+start() {
+    nft add table inet srt_mark 2>/dev/null
+    nft add set inet srt_mark probe4 '{ type ipv4_addr; flags interval; }' 2>/dev/null
+    nft add set inet srt_mark backup4 '{ type ipv4_addr; flags interval; }' 2>/dev/null
+    nft add set inet srt_mark dead4 '{ type ipv4_addr; flags interval; }' 2>/dev/null
+    nft add chain inet srt_mark prerouting '{ type filter hook prerouting priority mangle - 1; }' 2>/dev/null
+    nft add chain inet srt_mark output '{ type route hook output priority mangle - 1; }' 2>/dev/null
+    nft flush chain inet srt_mark prerouting 2>/dev/null
+    nft flush chain inet srt_mark output 2>/dev/null
+    nft add rule inet srt_mark prerouting ip daddr @backup4 meta mark set 0x1
+    nft add rule inet srt_mark prerouting ip daddr @probe4 meta mark set 0x1
+    nft add rule inet srt_mark output ip daddr @backup4 meta mark set 0x1
+    nft add rule inet srt_mark output ip daddr @probe4 meta mark set 0x1
+    nft add element inet srt_mark backup4 '{ 1.1.1.1, 1.0.0.1 }' 2>/dev/null
+    if [ -s /etc/smart-routing/backup4.list ]; then
+        ips=$(awk '{print $1}' /etc/smart-routing/backup4.list | tr '\n' ',' | sed 's/,$//')
+        [ -n "$ips" ] && nft add element inet srt_mark backup4 "{ $ips }" 2>/dev/null
+    fi
+    if [ -s /etc/smart-routing/probe4.list ]; then
+        ips=$(awk '{print $1}' /etc/smart-routing/probe4.list | tr '\n' ',' | sed 's/,$//')
+        [ -n "$ips" ] && nft add element inet srt_mark probe4 "{ $ips }" 2>/dev/null
+    fi
+    if [ -s /etc/smart-routing/dead4.list ]; then
+        ips=$(awk '{print $1}' /etc/smart-routing/dead4.list | tr '\n' ',' | sed 's/,$//')
+        [ -n "$ips" ] && nft add element inet srt_mark dead4 "{ $ips }" 2>/dev/null
+    fi
+}
+
+stop() {
+    nft delete table inet srt_mark 2>/dev/null
+}

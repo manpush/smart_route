@@ -1,0 +1,16 @@
+# OpenWrt SDK build artifacts (repo root only)
+/bin/
+/build_dir/
+/staging_dir/
+/tmp/
+/dl/
+/feeds/
+/.config
+/.config.old
+/*.ipk
+/*.apk
+
+# editor
+.vscode/
+.idea/
+*.swp

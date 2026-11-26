@@ -1,0 +1,2 @@
+# OpenWrt shell scripts / Makefiles / JSON must stay LF (CRLF breaks /bin/sh shebangs)
+* text eol=lf
