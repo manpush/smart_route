@@ -70,8 +70,9 @@ return L.view.extend({
 			el.innerHTML = '';
 			const sel = E('select', { class: 'cbi-input-select', id: 'awgm-vpn-select' });
 			(data.vpn_ifaces || []).forEach(function(iface) {
-				sel.appendChild(E('option', { value: iface, selected: iface === data.vpn_iface }, iface));
+				sel.appendChild(E('option', { value: iface }, iface));
 			});
+			sel.value = data.vpn_iface;
 			sel.addEventListener('change', function() { act('set-vpn', sel.value); });
 			el.appendChild(E('div', { class: 'awgm-status-row' }, [
 				_('VPN-интерфейс: '),
@@ -139,10 +140,11 @@ return L.view.extend({
 			]));
 			(data.clients || []).forEach(function(c) {
 				const sel = E('select', { class: 'cbi-input-select' }, [
-					E('option', { value: 'auto', selected: c.policy === 'auto' }, _('авто')),
-					E('option', { value: 'vpn', selected: c.policy === 'vpn' }, _('в обход основной сети')),
-					E('option', { value: 'direct', selected: c.policy === 'direct' }, _('по основной сети'))
+					E('option', { value: 'auto' }, _('авто')),
+					E('option', { value: 'vpn' }, _('в обход основной сети')),
+					E('option', { value: 'direct' }, _('по основной сети'))
 				]);
+				sel.value = c.policy;
 				sel.addEventListener('change', function() { act('set-client', c.name, c.ip, sel.value); });
 				t.appendChild(E('tr', { class: 'tr' }, [
 					E('td', { class: 'td' }, c.name),
