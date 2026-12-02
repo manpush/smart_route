@@ -3,7 +3,7 @@
 'require fs';
 
 return L.view.extend({
-	render() {
+	async render() {
 		const m = new form.Map('awg-monitor', _('Умная маршрутизация'),
 			_('Реактивная маршрутизация + фиксированные маршруты клиентов.'));
 
@@ -48,7 +48,7 @@ return L.view.extend({
 		o.value('debug', _('Debug'));
 		o.value('warn', _('Warning'));
 
-		let data = { blocked4: [], suspect4: [], dead4: [], clients: [] };
+		let data = { blocked4: [], suspect4: [], dead4: [], clients: [], vpn_ifaces: [], vpn_iface: '', ptr: {} };
 
 		const act = function() {
 			const args = Array.prototype.slice.call(arguments);
@@ -58,16 +58,28 @@ return L.view.extend({
 		const refresh = function() {
 			return fs.exec_direct('/usr/libexec/awg-monitor-status', []).then(function(out) {
 				try { data = JSON.parse(out || '{}'); } catch (e) { data = {}; }
-				const el = document.getElementById('awgm-status');
-				if (el) el.innerHTML =
-					E('div', {}, _('VPN (awg1): ') + (data.awg_up ? _('включён') : _('выключен'))).outerHTML +
-					E('div', {}, _('blocked4: ') + (data.blocked4 || []).length).outerHTML +
-					E('div', {}, _('suspect4: ') + (data.suspect4 || []).length).outerHTML +
-					E('div', {}, _('dead4: ') + (data.dead4 || []).length).outerHTML;
+				renderStatus();
 				renderLists();
 				renderClients();
 			});
 		};
+
+		function renderStatus() {
+			const el = document.getElementById('awgm-status');
+			if (!el) return;
+			el.innerHTML = '';
+			const sel = E('select', { class: 'cbi-input-select', id: 'awgm-vpn-select' });
+			(data.vpn_ifaces || []).forEach(function(iface) {
+				sel.appendChild(E('option', { value: iface, selected: iface === data.vpn_iface }, iface));
+			});
+			sel.addEventListener('change', function() { act('set-vpn', sel.value); });
+			el.appendChild(E('div', { class: 'awgm-status-row' }, [
+				_('VPN-интерфейс: '),
+				sel,
+				' ',
+				E('span', { class: 'awgm-status-badge' }, data.awg_up ? _('включён') : _('выключен'))
+			]));
+		}
 
 		const LIST_TITLES = {
 			blocked4: _('blocked4 — подтверждённые, всегда через VPN'),
@@ -87,9 +99,11 @@ return L.view.extend({
 						const inp = document.getElementById('awgm-' + setKey + '-add');
 						const ip = inp.value.trim();
 						if (ip) act('add-element', setKey, ip).then(function() { inp.value = ''; });
-					} }, _('Добавить'))
+					} }, _('Добавить')),
+					' ',
+					E('button', { class: 'btn cbi-button cbi-button-reset', click: function() { act('flush-set', setKey); } }, _('Удалить все'))
 				]),
-				E('div', { id: 'awgm-' + setKey + '-list', class: 'awgm-ip-list' })
+				E('div', { id: 'awgm-' + setKey + '-list', class: 'awgm-ip-scroll' })
 			]);
 		}
 
@@ -102,10 +116,11 @@ return L.view.extend({
 				if (c) c.textContent = ' (' + ips.length + ')';
 				list.innerHTML = '';
 				ips.forEach(function(ip) {
-					list.appendChild(E('span', { class: 'awgm-ip' }, [
-						ip,
+					const dns = (data.ptr && data.ptr[ip] && data.ptr[ip] !== '-') ? ' — ' + data.ptr[ip] : '';
+					list.appendChild(E('div', { class: 'awgm-ip' }, [
 						E('button', { class: 'btn cbi-button awgm-ip-del',
-							click: function() { act('del-element', setKey, ip); } }, '×')
+							click: function() { act('del-element', setKey, ip); } }, '×'),
+						E('span', {}, ip + dns)
 					]));
 				});
 			});
@@ -161,10 +176,6 @@ return L.view.extend({
 			E('div', { class: 'cbi-section-node' }, [
 				E('button', { class: 'btn cbi-button', click: function() { act('update-antizapret'); } }, _('Обновить список сейчас')),
 				' ',
-				E('button', { class: 'btn cbi-button', click: function() { act('reset-dead'); } }, _('Сбросить dead4')),
-				' ',
-				E('button', { class: 'btn cbi-button', click: function() { act('reset-blocked'); } }, _('Сбросить blocked4')),
-				' ',
 				E('button', { class: 'btn cbi-button', click: function() { act('client-sync'); } }, _('Применить политики клиентов')),
 				' ',
 				E('button', { class: 'btn cbi-button', click: function() { act('restart'); } }, _('Перезапустить демон'))
@@ -172,10 +183,14 @@ return L.view.extend({
 		]);
 
 		const style = E('style', {},
-			'.awgm-ip{display:inline-block;margin:2px 4px 2px 0;padding:1px 6px;border:1px solid #ccc;border-radius:3px}' +
-			'.awgm-ip-del{margin-left:4px;padding:0 5px;line-height:1}');
+			'.awgm-ip-scroll{max-height:320px;overflow-y:auto;border:1px solid #ccc;padding:4px;margin-top:4px}' +
+			'.awgm-ip{display:flex;align-items:center;gap:6px;padding:2px 0}' +
+			'.awgm-ip-del{padding:0 6px;line-height:1;flex:0 0 auto}' +
+			'.awgm-status-row{display:flex;align-items:center;gap:6px}');
+
+		const mapEl = await m.render();
 
 		refresh();
-		return E([], [status, m.render(), lists, clients, actions, style]);
+		return E([], [status, mapEl, lists, clients, actions, style]);
 	}
 });

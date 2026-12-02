@@ -46,6 +46,7 @@ define Package/awg-monitor/install
 	$(INSTALL_BIN) ./files/usr/bin/update-antizapret.sh $(1)/usr/bin/update-antizapret.sh
 	$(INSTALL_BIN) ./files/usr/bin/awg-monitor-sync-cron.sh $(1)/usr/bin/awg-monitor-sync-cron.sh
 	$(INSTALL_BIN) ./files/usr/bin/awg-client-sync.sh $(1)/usr/bin/awg-client-sync.sh
+	$(INSTALL_BIN) ./files/usr/bin/awg-resolve-ptr.sh $(1)/usr/bin/awg-resolve-ptr.sh
 	$(INSTALL_BIN) ./files/usr/libexec/awg-monitor-status $(1)/usr/libexec/awg-monitor-status
 	$(INSTALL_BIN) ./files/usr/libexec/awg-monitor-action $(1)/usr/libexec/awg-monitor-action
 	$(INSTALL_DATA) ./files/etc/config/awg-monitor $(1)/etc/config/awg-monitor

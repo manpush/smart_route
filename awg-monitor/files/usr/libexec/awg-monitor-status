@@ -34,9 +34,39 @@ clients_json() {
     printf ']'
 }
 
-printf '{"awg_up":%s,' "$awg_up"
-printf '"blocked4":'; set_ips blocked4 | json_arr
+vpn_ifaces_json() {
+    printf '['
+    sep=""
+    for if in $(uci -q show network 2>/dev/null | sed -n 's/^network\.\([^.=]*\)=interface$/\1/p'); do
+        proto=$(uci -q get "network.$if.proto" 2>/dev/null)
+        case "$proto" in amneziawg|wireguard)
+            printf '%s"%s"' "$sep" "$if"
+            sep=","
+            ;;
+        esac
+    done
+    printf ']'
+}
+
+ptr_json() {
+    printf '{'
+    sep=""
+    while read -r ip name; do
+        [ -n "$ip" ] || continue
+        case "$ip" in *[!0-9.]*) continue;; esac
+        printf '%s"%s":"%s"' "$sep" "$ip" "${name:--}"
+        sep=","
+    done < /etc/awg-monitor/ptr-cache 2>/dev/null
+    printf '}'
+}
+
+vpn_iface=$(uci -q get network.awgroute.interface 2>/dev/null)
+
+printf '{"awg_up":%s,"vpn_iface":"%s","vpn_ifaces":' "$awg_up" "$vpn_iface"
+vpn_ifaces_json
+printf ',"blocked4":'; set_ips blocked4 | json_arr
 printf ',"suspect4":'; set_ips suspect4 | json_arr
 printf ',"dead4":'; set_ips dead4 | json_arr
 printf ',"clients":'; clients_json
+printf ',"ptr":'; ptr_json
 printf '}\n'

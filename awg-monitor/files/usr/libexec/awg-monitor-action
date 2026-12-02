@@ -13,17 +13,27 @@ valid_set() {
 case "$1" in
     update-antizapret) /usr/bin/update-antizapret.sh ;;
 
-    reset-dead) nft flush set inet awg_mark dead4 2>/dev/null; : > "$LIST_DIR/dead4.list" ;;
-
-    reset-blocked)
-        nft flush set inet awg_mark blocked4 2>/dev/null
-        nft add element inet awg_mark blocked4 '{ 1.1.1.1, 1.0.0.1 }' 2>/dev/null
-        : > "$LIST_DIR/blocked4.list"
+    flush-set)
+        set="$2"
+        valid_set "$set" || exit 1
+        nft flush set inet awg_mark "$set" 2>/dev/null
+        if [ "$set" = "blocked4" ]; then
+            nft add element inet awg_mark blocked4 '{ 1.1.1.1, 1.0.0.1 }' 2>/dev/null
+        fi
+        : > "$LIST_DIR/$set.list"
         ;;
 
     restart) /etc/init.d/awg-monitor restart ;;
 
     client-sync) /usr/bin/awg-client-sync.sh ;;
+
+    set-vpn)
+        iface="$2"
+        [ "$(uci -q get "network.$iface" 2>/dev/null)" = "interface" ] || exit 1
+        uci set network.awgroute.interface="$iface"
+        uci commit network
+        /etc/init.d/network reload
+        ;;
 
     add-element)
         set="$2"; ip="$3"
