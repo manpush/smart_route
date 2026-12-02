@@ -1,8 +1,42 @@
 #!/bin/sh
 awg_up=0
 ip route show table 100 2>/dev/null | grep -q '^default' && awg_up=1
-cnt() { nft list set inet awg_mark "$1" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | sort -u | wc -l; }
-blocked=$(cnt blocked4)
-suspect=$(cnt suspect4)
-dead=$(cnt dead4)
-printf '{"awg_up":%s,"blocked4":%s,"suspect4":%s,"dead4":%s}\n' "$awg_up" "$blocked" "$suspect" "$dead"
+
+set_ips() {
+    nft list set inet awg_mark "$1" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | sort -u
+}
+
+json_arr() {
+    sep=""
+    printf '['
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        printf '%s"%s"' "$sep" "$line"
+        sep=","
+    done
+    printf ']'
+}
+
+clients_json() {
+    printf '['
+    sep=""
+    for s in $(uci -q show dhcp 2>/dev/null | sed -n 's/^dhcp\.\(@host\[[0-9]*\]\)=host$/\1/p'); do
+        name=$(uci -q get "dhcp.$s.name" 2>/dev/null)
+        ip=$(uci -q get "dhcp.$s.ip" 2>/dev/null)
+        mac=$(uci -q get "dhcp.$s.mac" 2>/dev/null)
+        [ -n "$name" ] && [ -n "$ip" ] || continue
+        slug=$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '_')
+        policy=$(uci -q get "awg-monitor.$slug.policy" 2>/dev/null)
+        [ -n "$policy" ] || policy="auto"
+        printf '%s{"name":"%s","ip":"%s","mac":"%s","policy":"%s"}' "$sep" "$name" "$ip" "$mac" "$policy"
+        sep=","
+    done
+    printf ']'
+}
+
+printf '{"awg_up":%s,' "$awg_up"
+printf '"blocked4":'; set_ips blocked4 | json_arr
+printf ',"suspect4":'; set_ips suspect4 | json_arr
+printf ',"dead4":'; set_ips dead4 | json_arr
+printf ',"clients":'; clients_json
+printf '}\n'

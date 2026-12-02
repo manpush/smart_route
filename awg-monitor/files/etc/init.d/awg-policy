@@ -7,12 +7,19 @@ start() {
     nft add set inet awg_mark blocked4 '{ type ipv4_addr; flags interval; }' 2>/dev/null
     nft add set inet awg_mark suspect4 '{ type ipv4_addr; flags interval; }' 2>/dev/null
     nft add set inet awg_mark dead4 '{ type ipv4_addr; flags interval; }' 2>/dev/null
+    nft add set inet awg_mark vpn_clients4 '{ type ipv4_addr; flags interval; }' 2>/dev/null
+    nft add set inet awg_mark direct_clients4 '{ type ipv4_addr; flags interval; }' 2>/dev/null
     nft add chain inet awg_mark prerouting '{ type filter hook prerouting priority mangle - 1; }' 2>/dev/null
     nft add chain inet awg_mark output '{ type route hook output priority mangle - 1; }' 2>/dev/null
     nft flush chain inet awg_mark prerouting 2>/dev/null
     nft flush chain inet awg_mark output 2>/dev/null
+    # client fixed-route policies (source-based) — BEFORE destination rules
+    nft add rule inet awg_mark prerouting ip saddr @direct_clients4 return
+    nft add rule inet awg_mark prerouting ip saddr @vpn_clients4 ip daddr != { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } meta mark set 0x1 return
+    # destination-based smart routing
     nft add rule inet awg_mark prerouting ip daddr @blocked4 meta mark set 0x1
     nft add rule inet awg_mark prerouting ip daddr @suspect4 meta mark set 0x1
+    # router's own outbound traffic (TorrServer uid 1000 stays direct)
     nft add rule inet awg_mark output meta skuid 1000 ct mark set 0x2 return
     nft add rule inet awg_mark output ip daddr @blocked4 meta mark set 0x1
     nft add rule inet awg_mark output ip daddr @suspect4 meta mark set 0x1
@@ -29,6 +36,7 @@ start() {
         ips=$(awk '{print $1}' /etc/awg-monitor/dead4.list | tr '\n' ',' | sed 's/,$//')
         [ -n "$ips" ] && nft add element inet awg_mark dead4 "{ $ips }" 2>/dev/null
     fi
+    /usr/bin/awg-client-sync.sh
 }
 
 stop() {

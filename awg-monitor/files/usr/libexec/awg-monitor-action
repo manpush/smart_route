@@ -1,8 +1,72 @@
 #!/bin/sh
+LIST_DIR=/etc/awg-monitor
+
+is_ipv4() {
+    case "$1" in ''|*[!0-9.]*) return 1;; esac
+    echo "$1" | awk -F. 'NF!=4{exit 1} {for(i=1;i<=4;i++) if($i==""||$i+0>255) exit 1}'
+}
+
+valid_set() {
+    case "$1" in blocked4|suspect4|dead4) return 0;; *) return 1;; esac
+}
+
 case "$1" in
     update-antizapret) /usr/bin/update-antizapret.sh ;;
-    reset-dead) nft flush set inet awg_mark dead4 2>/dev/null; : > /etc/awg-monitor/dead4.list ;;
-    reset-blocked) nft flush set inet awg_mark blocked4 2>/dev/null; nft add element inet awg_mark blocked4 '{ 1.1.1.1, 1.0.0.1 }' 2>/dev/null; : > /etc/awg-monitor/blocked4.list ;;
+
+    reset-dead) nft flush set inet awg_mark dead4 2>/dev/null; : > "$LIST_DIR/dead4.list" ;;
+
+    reset-blocked)
+        nft flush set inet awg_mark blocked4 2>/dev/null
+        nft add element inet awg_mark blocked4 '{ 1.1.1.1, 1.0.0.1 }' 2>/dev/null
+        : > "$LIST_DIR/blocked4.list"
+        ;;
+
     restart) /etc/init.d/awg-monitor restart ;;
+
+    client-sync) /usr/bin/awg-client-sync.sh ;;
+
+    add-element)
+        set="$2"; ip="$3"
+        valid_set "$set" || exit 1
+        is_ipv4 "$ip" || exit 1
+        nft add element inet awg_mark "$set" "{ $ip }" 2>/dev/null || exit 1
+        if [ "$set" = "dead4" ]; then
+            grep -q "^$ip " "$LIST_DIR/dead4.list" 2>/dev/null || echo "$ip $(date +%s)" >> "$LIST_DIR/dead4.list"
+        else
+            grep -qx "$ip" "$LIST_DIR/$set.list" 2>/dev/null || echo "$ip" >> "$LIST_DIR/$set.list"
+        fi
+        ;;
+
+    del-element)
+        set="$2"; ip="$3"
+        valid_set "$set" || exit 1
+        is_ipv4 "$ip" || exit 1
+        { [ "$set" = "blocked4" ] && { [ "$ip" = "1.1.1.1" ] || [ "$ip" = "1.0.0.1" ]; }; } && exit 1
+        nft delete element inet awg_mark "$set" "{ $ip }" 2>/dev/null
+        awk -v ip="$ip" '$1 != ip' "$LIST_DIR/$set.list" > "$LIST_DIR/$set.list.new" 2>/dev/null \
+            && mv "$LIST_DIR/$set.list.new" "$LIST_DIR/$set.list"
+        ;;
+
+    set-client)
+        name="$2"; ip="$3"; policy="$4"
+        is_ipv4 "$ip" || exit 1
+        slug=$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '_')
+        [ -n "$slug" ] || exit 1
+        uci -q delete "awg-monitor.$slug" 2>/dev/null
+        for s in $(uci -q show awg-monitor 2>/dev/null | sed -n 's/^awg-monitor\.\([^.=]*\)=client$/\1/p'); do
+            [ "$(uci -q get "awg-monitor.$s.ip" 2>/dev/null)" = "$ip" ] && uci -q delete "awg-monitor.$s" 2>/dev/null
+        done
+        case "$policy" in
+            vpn|direct)
+                uci set "awg-monitor.$slug=client"
+                uci set "awg-monitor.$slug.name=$name"
+                uci set "awg-monitor.$slug.ip=$ip"
+                uci set "awg-monitor.$slug.policy=$policy"
+                ;;
+        esac
+        uci commit awg-monitor
+        /usr/bin/awg-client-sync.sh
+        ;;
+
     *) exit 1 ;;
 esac

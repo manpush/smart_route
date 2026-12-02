@@ -18,5 +18,6 @@ start_service() {
 
 reload_service() {
     /usr/bin/awg-monitor-sync-cron.sh
+    /usr/bin/awg-client-sync.sh
     restart
 }
