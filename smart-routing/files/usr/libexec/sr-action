@@ -1,8 +1,0 @@
-#!/bin/sh
-case "$1" in
-    update-domains) /usr/bin/update-domains.sh ;;
-    reset-dead) nft flush set inet srt_mark dead4 2>/dev/null; : > /etc/smart-routing/dead4.list ;;
-    reset-backup) nft flush set inet srt_mark backup4 2>/dev/null; nft add element inet srt_mark backup4 '{ 1.1.1.1, 1.0.0.1 }' 2>/dev/null; : > /etc/smart-routing/backup4.list ;;
-    restart) /etc/init.d/sr-monitor restart ;;
-    *) exit 1 ;;
-esac

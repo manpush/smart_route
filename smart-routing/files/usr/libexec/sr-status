@@ -1,8 +1,0 @@
-#!/bin/sh
-backup_up=0
-ip route show table 100 2>/dev/null | grep -q '^default' && backup_up=1
-cnt() { nft list set inet srt_mark "$1" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | sort -u | wc -l; }
-backup=$(cnt backup4)
-probe=$(cnt probe4)
-dead=$(cnt dead4)
-printf '{"backup_up":%s,"backup4":%s,"probe4":%s,"dead4":%s}\n' "$backup_up" "$backup" "$probe" "$dead"

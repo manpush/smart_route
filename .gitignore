@@ -10,6 +10,9 @@
 /*.ipk
 /*.apk
 
+# local backups / router snapshots
+.backup/
+
 # editor
 .vscode/
 .idea/

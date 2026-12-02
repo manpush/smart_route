@@ -1,0 +1,36 @@
+#!/bin/sh /etc/rc.common
+START=20
+STOP=90
+
+start() {
+    nft add table inet awg_mark 2>/dev/null
+    nft add set inet awg_mark blocked4 '{ type ipv4_addr; flags interval; }' 2>/dev/null
+    nft add set inet awg_mark suspect4 '{ type ipv4_addr; flags interval; }' 2>/dev/null
+    nft add set inet awg_mark dead4 '{ type ipv4_addr; flags interval; }' 2>/dev/null
+    nft add chain inet awg_mark prerouting '{ type filter hook prerouting priority mangle - 1; }' 2>/dev/null
+    nft add chain inet awg_mark output '{ type route hook output priority mangle - 1; }' 2>/dev/null
+    nft flush chain inet awg_mark prerouting 2>/dev/null
+    nft flush chain inet awg_mark output 2>/dev/null
+    nft add rule inet awg_mark prerouting ip daddr @blocked4 meta mark set 0x1
+    nft add rule inet awg_mark prerouting ip daddr @suspect4 meta mark set 0x1
+    nft add rule inet awg_mark output meta skuid 1000 ct mark set 0x2 return
+    nft add rule inet awg_mark output ip daddr @blocked4 meta mark set 0x1
+    nft add rule inet awg_mark output ip daddr @suspect4 meta mark set 0x1
+    nft add element inet awg_mark blocked4 '{ 1.1.1.1, 1.0.0.1 }' 2>/dev/null
+    if [ -s /etc/awg-monitor/blocked4.list ]; then
+        ips=$(awk '{print $1}' /etc/awg-monitor/blocked4.list | tr '\n' ',' | sed 's/,$//')
+        [ -n "$ips" ] && nft add element inet awg_mark blocked4 "{ $ips }" 2>/dev/null
+    fi
+    if [ -s /etc/awg-monitor/suspect4.list ]; then
+        ips=$(awk '{print $1}' /etc/awg-monitor/suspect4.list | tr '\n' ',' | sed 's/,$//')
+        [ -n "$ips" ] && nft add element inet awg_mark suspect4 "{ $ips }" 2>/dev/null
+    fi
+    if [ -s /etc/awg-monitor/dead4.list ]; then
+        ips=$(awk '{print $1}' /etc/awg-monitor/dead4.list | tr '\n' ',' | sed 's/,$//')
+        [ -n "$ips" ] && nft add element inet awg_mark dead4 "{ $ips }" 2>/dev/null
+    fi
+}
+
+stop() {
+    nft delete table inet awg_mark 2>/dev/null
+}

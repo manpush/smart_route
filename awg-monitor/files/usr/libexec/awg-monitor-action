@@ -1,0 +1,8 @@
+#!/bin/sh
+case "$1" in
+    update-antizapret) /usr/bin/update-antizapret.sh ;;
+    reset-dead) nft flush set inet awg_mark dead4 2>/dev/null; : > /etc/awg-monitor/dead4.list ;;
+    reset-blocked) nft flush set inet awg_mark blocked4 2>/dev/null; nft add element inet awg_mark blocked4 '{ 1.1.1.1, 1.0.0.1 }' 2>/dev/null; : > /etc/awg-monitor/blocked4.list ;;
+    restart) /etc/init.d/awg-monitor restart ;;
+    *) exit 1 ;;
+esac

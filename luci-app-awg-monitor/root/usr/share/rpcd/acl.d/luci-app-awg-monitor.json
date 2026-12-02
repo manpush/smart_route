@@ -1,0 +1,18 @@
+{
+	"luci-app-awg-monitor": {
+		"description": "Grant UCI and exec access for luci-app-awg-monitor",
+		"read": {
+			"uci": [ "awg-monitor" ],
+			"file": {
+				"/usr/libexec/awg-monitor-status": [ "exec" ],
+				"/usr/libexec/awg-monitor-action": [ "exec" ]
+			}
+		},
+		"write": {
+			"uci": [ "awg-monitor" ],
+			"file": {
+				"/usr/libexec/awg-monitor-action": [ "exec" ]
+			}
+		}
+	}
+}

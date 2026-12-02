@@ -1,0 +1,8 @@
+#!/bin/sh
+awg_up=0
+ip route show table 100 2>/dev/null | grep -q '^default' && awg_up=1
+cnt() { nft list set inet awg_mark "$1" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | sort -u | wc -l; }
+blocked=$(cnt blocked4)
+suspect=$(cnt suspect4)
+dead=$(cnt dead4)
+printf '{"awg_up":%s,"blocked4":%s,"suspect4":%s,"dead4":%s}\n' "$awg_up" "$blocked" "$suspect" "$dead"
